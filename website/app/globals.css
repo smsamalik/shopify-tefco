@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+@theme {
+  /* Pentacore brand palette — sampled directly from the approved logo files */
+  --color-navy: #001d50;
+  --color-navy-ink: #011d5e; /* icon-blade navy, near-identical to --color-navy */
+  --color-route-blue: #066adc; /* "LOGISTICS" wordmark blue — primary CTA color */
+  --color-icon-blue: #0065f4; /* pacific blue arrow accent */
+  --color-signal-red: #ed121d;
+  --color-sunrise-gold: #fcad00;
+  --color-route-green: #05a359;
+
+  --color-paper: #f7f8fa;
+  --color-ink: #1a1f27;
+  --color-muted: #5b6472;
+  --color-line: #e3e7ec;
+}
+
+@theme inline {
+  /* These reference CSS custom properties that next/font injects on <html>,
+     so they must stay in an `inline` theme block rather than the static one above. */
+  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: var(--font-almarai), var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-ink);
+}
+
+[dir="rtl"] body {
+  font-family: var(--font-arabic);
+}
+
+/* Respect reduced-motion preference — no decorative animation beyond this */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.container-page {
+  max-width: 80rem;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .container-page {
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+}
+
+/* Subtle route-line pattern used sparingly behind hero / section dividers */
+.route-pattern {
+  background-image: radial-gradient(circle at 1px 1px, rgba(0, 29, 80, 0.09) 1px, transparent 0);
+  background-size: 22px 22px;
+}
+
+.fade-up {
+  animation: fadeUp 0.5s ease-out both;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
