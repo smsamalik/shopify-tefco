@@ -1,0 +1,208 @@
+// Pentacore Logistics — data layer
+// MVP ships on SQLite (zero-config, file-based). To move to Postgres for
+// production scale: change `provider` below to "postgresql" and set
+// DATABASE_URL to a Postgres connection string — the schema is portable.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// SQLite has no native enum type in Prisma, so status/kind fields below are
+// plain strings whose allowed values are enforced in lib/validation.ts.
+// Canonical value lists (kept here for reference):
+//   ShipmentStatus: NEW_REQUEST | UNDER_REVIEW | QUOTATION_SENT |
+//     AWAITING_CUSTOMER_APPROVAL | CONFIRMED | VEHICLE_ASSIGNED |
+//     IN_TRANSIT | DELIVERED | COMPLETED | CANCELLED
+//   OperatorStatus: NEW_APPLICATION | DOCUMENTS_PENDING | UNDER_REVIEW |
+//     VERIFICATION_REQUIRED | APPROVED | ONBOARDING | ACTIVE | SUSPENDED |
+//     REJECTED
+//   EnquiryType: BUSINESS | SHIPMENT | OWNER_OPERATOR | COMPLAINT
+//   RequestKind: BOOKING | QUOTE
+
+model ShipmentRequest {
+  id                String         @id @default(cuid())
+  reference         String         @unique
+  kind              String         @default("BOOKING")
+  status            String         @default("NEW_REQUEST")
+  locale            String         @default("en")
+
+  // Step 1 — shipment type
+  shipmentType      String // ftl | ltl | dedicated | recurring
+  // Step 2 — route
+  pickupCity        String
+  pickupAddress     String?
+  deliveryCity      String
+  deliveryAddress   String?
+  additionalStops   String?
+  pickupDate        String?
+  timeWindow        String?
+  // Step 3 — cargo
+  cargoDescription  String?
+  cargoCategory     String?
+  itemCount         String?
+  weight            String?
+  dimensions        String?
+  stackable         Boolean?
+  fragile           Boolean        @default(false)
+  temperatureControlled Boolean    @default(false)
+  hazardous         Boolean        @default(false)
+  hazardousDetails  String?
+  loadingAssistance Boolean        @default(false)
+  unloadingAssistance Boolean      @default(false)
+  specialInstructions String?
+  // Step 4 — vehicle
+  vehicleType       String?
+  // Step 5 — customer
+  customerType      String // individual | company
+  companyName       String?
+  contactName       String
+  mobile            String
+  email             String
+  vatNumber         String?
+  poNumber          String?
+
+  quotedPrice       String?
+  internalRef       String?
+  assignedVehicle   String?
+  assignedOperator  String?
+  internalNotes     InternalNote[]
+  attachments       Attachment[]
+
+  consentTerms      Boolean        @default(false)
+  consentPrivacy    Boolean        @default(false)
+
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+}
+
+model OperatorApplication {
+  id                String         @id @default(cuid())
+  reference         String         @unique
+  status            String         @default("NEW_APPLICATION")
+  locale            String         @default("en")
+
+  // Personal
+  fullName          String
+  idNumber          String
+  nationality       String
+  mobile            String
+  email             String
+  city              String
+
+  // Vehicle
+  ownershipStatus   String?
+  vehicleCategory   String?
+  make              String?
+  model             String?
+  year              String?
+  plateNumber       String?
+  registrationExpiry String?
+  insuranceExpiry   String?
+  operatingCard     String?
+  trailerType       String?
+  preferredRoutes   String?
+  vehicleCount      String?
+  driverAvailability String?
+
+  internalNotes     InternalNote[]
+  attachments       Attachment[]
+
+  consentAccuracy   Boolean        @default(false)
+  consentVerification Boolean      @default(false)
+  consentPrivacy    Boolean        @default(false)
+  consentNoGuarantee Boolean       @default(false)
+
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+}
+
+model Attachment {
+  id                String    @id @default(cuid())
+  kind              String    // id_document | driving_licence | vehicle_registration | insurance | vehicle_photo | operating_permit | other | supporting_document
+  originalName      String
+  storedName        String    // random filename on disk — never trust originalName for paths
+  mimeType          String
+  size              Int
+
+  shipmentRequestId String?
+  shipmentRequest   ShipmentRequest?     @relation(fields: [shipmentRequestId], references: [id], onDelete: Cascade)
+  operatorApplicationId String?
+  operatorApplication   OperatorApplication? @relation(fields: [operatorApplicationId], references: [id], onDelete: Cascade)
+
+  createdAt         DateTime  @default(now())
+}
+
+model InternalNote {
+  id                String    @id @default(cuid())
+  body              String
+  author            String?
+
+  shipmentRequestId String?
+  shipmentRequest   ShipmentRequest?     @relation(fields: [shipmentRequestId], references: [id], onDelete: Cascade)
+  operatorApplicationId String?
+  operatorApplication   OperatorApplication? @relation(fields: [operatorApplicationId], references: [id], onDelete: Cascade)
+
+  createdAt         DateTime  @default(now())
+}
+
+model ContactMessage {
+  id          String      @id @default(cuid())
+  enquiryType String      @default("BUSINESS")
+  name        String
+  email       String
+  mobile      String?
+  company     String?
+  message     String
+  locale      String      @default("en")
+  handled     Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime @default(now())
+}
+
+// ---- Admin-editable site content ----
+
+model Faq {
+  id          String   @id @default(cuid())
+  order       Int      @default(0)
+  questionEn  String
+  answerEn    String
+  questionAr  String
+  answerAr    String
+  published   Boolean  @default(true)
+}
+
+model ServiceArea {
+  id       String  @id @default(cuid())
+  order    Int     @default(0)
+  nameEn   String
+  nameAr   String
+  region   String?
+  active   Boolean @default(true)
+}
+
+model VehicleTypeContent {
+  id           String  @id @default(cuid())
+  order        Int     @default(0)
+  slug         String  @unique
+  nameEn       String
+  nameAr       String
+  bestUseEn    String
+  bestUseAr    String
+  cargoEn      String
+  cargoAr      String
+  suitability  String // "FTL" | "LTL" | "FTL/LTL"
+  availabilityNote String?
+  active       Boolean @default(true)
+}
